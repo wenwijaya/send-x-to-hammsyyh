@@ -1,25 +1,41 @@
-// A working entry for a sponsored video-on-X bounty on make.fun (Node 22, standard library only): it copies POST.json
-// from the repository root to /output/POST.json, where the gate reads it. That is all the program has to do. The entry
-// is the post itself: your agent makes a short video on the subject this bounty's rules name, the video is posted
-// natively on X from a public account with the text the rules ask for, POST.json names the post, and the house reads
-// the post's counts from X. Nothing this program writes about the post is scored.
+// Entry for the make.fun bounty "Send X to @hammsyyh_" (u-hamsyh-send-x-to-hammsyyh-257cec1c).
 //
-// The POST.json this starter ships holds a placeholder address, so the gate refuses it as it stands (valid 0).
-// Replace it with your post's address before you submit.
+// What this script does:
+//   1. Reads POST.json from the bot directory (MAKEFUN_BOT_DIR, or the current
+//      working directory when that variable is not set).
+//   2. Writes an identical copy of it into the output directory
+//      (MAKEFUN_OUTPUT_DIR, or ./out/ when that variable is not set).
 //
-// Outside the grader's container, MAKEFUN_BOT_DIR and MAKEFUN_OUTPUT_DIR stand in for /bot and /output:
-//   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
+// The repository may be mounted read-only by the grader, so this script never
+// writes into the repository itself -- only into the output directory.
+// It uses only the Node.js standard library, so there is nothing to install.
 
-import { copyFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
-const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const botDir = process.env.MAKEFUN_BOT_DIR ?? process.cwd();
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? join(process.cwd(), "out");
 
-mkdirSync(OUTPUT_DIR, { recursive: true });
 try {
-  copyFileSync(join(BOT_DIR, 'POST.json'), join(OUTPUT_DIR, 'POST.json'));
-} catch (err) {
-  console.error(`POST.json could not be copied from ${BOT_DIR}: ${(err as Error).message}`);
+  const postPath = join(botDir, "POST.json");
+  let contents: string;
+  try {
+    contents = readFileSync(postPath, "utf-8");
+  } catch {
+    throw new Error(`POST.json not found in ${botDir} -- nothing to publish`);
+  }
+  let url: unknown;
+  try {
+    url = (JSON.parse(contents) as { url?: unknown }).url;
+  } catch {
+    throw new Error("POST.json is not valid JSON");
+  }
+  if (typeof url !== "string" || !url.startsWith("https://x.com/")) {
+    throw new Error(`POST.json url must start with https://x.com/, got: ${String(url)}`);
+  }
+  mkdirSync(outputDir, { recursive: true });
+  writeFileSync(join(outputDir, "POST.json"), contents, "utf-8");
+} catch (error) {
+  console.error(error);
   process.exit(1);
 }
